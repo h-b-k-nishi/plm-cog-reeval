@@ -113,10 +113,8 @@ Writes `05_tables_figure/outputs/`:
 | Table 1 | `table1_counts.csv` |
 | Table 2 / Table 3 | `table2_hit1_plm_dia.csv` / `table3_hit3_plm_dia.csv` |
 | Table 4 | `table4_hit1_by_length_twilight.csv` |
-| Figure 1 | `figure_scatter_length_vs_similarity.png` |
+| Figure 1 (density plots) | `figure_length_vs_similarity.png` (caption in `figure_caption.txt`) |
 
 ## Known gaps
 
 - Tables and the figure were pasted into the `.docx` by hand; there is no build script for the document.
-- The original `04_uniref90/diamond.sh` was labelled `ultra-sensitive`, but that branch passed
-  `--very-sensitive`; the simplified script keeps the flags that actually ran.
