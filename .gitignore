@@ -8,7 +8,7 @@
 *.dmnd
 *.log
 !01_split/split.log
-/checksum.txt
+/checksums.md5
 /cog-24.*
 01_split/cog-24.cog.csv
 03_hits/cog-24.cog.csv

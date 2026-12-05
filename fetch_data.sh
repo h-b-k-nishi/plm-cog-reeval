@@ -25,13 +25,13 @@ fetch() {  # fetch <url> <dest>
 }
 
 # ---------------------------------------------------------------- COG 2024
-fetch "$COG_URL/checksum.txt" checksum.txt
+fetch "$COG_URL/checksums.md5" checksums.md5
 for f in "${COG_FILES[@]}"; do fetch "$COG_URL/$f" "$f"; done
 
 echo "verify   md5"
 if command -v md5sum >/dev/null; then MD5='md5sum'; else MD5='md5 -r'; fi
 for f in "${COG_FILES[@]}"; do
-    want=$(grep " $f\$" checksum.txt | cut -d' ' -f1)
+    want=$(grep " $f\$" checksums.md5 | cut -d' ' -f1)
     have=$($MD5 "$f" | cut -d' ' -f1)
     [ "$want" = "$have" ] || { echo "md5 mismatch: $f" >&2; exit 1; }
 done
