@@ -10,10 +10,10 @@ cog-24.cog.csv
 splits_uniref90/
 results_model_analysis/
 extracted_top_hits/
-models_analysis/results/
-final__basic_cos_similarity_analysis/diamond__all_with_uniref90_very_sensitive/
-repro/outputs/
-repro/*.executed.ipynb
+03_hits/results/
+04_uniref90/diamond__all_with_uniref90_very_sensitive/
+05_tables_figure/outputs/
+05_tables_figure/*.executed.ipynb
 diamond
 
 __pycache__/

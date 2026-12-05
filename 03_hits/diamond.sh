@@ -59,7 +59,7 @@ echo "Options: ${OPTIONS[@]}"
 
 echo "Alignment calculation completed."
 
-bash run_pbert.sh models_analysis/format_diamond.py $LOCAL_DIR/$RESULT_TSV $IS_COG ${OUTPUT_FORMAT[@]}
+bash run_pbert.sh 03_hits/format_diamond.py $LOCAL_DIR/$RESULT_TSV $IS_COG ${OUTPUT_FORMAT[@]}
 
 echo "Formatting completed."
 
