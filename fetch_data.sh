@@ -16,7 +16,7 @@ COG_URL=https://ftp.ncbi.nlm.nih.gov/pub/COG/COG2024/data
 UNIREF_URL=https://ftp.uniprot.org/pub/databases/uniprot/previous_releases/release-2019_11/uniref/uniref2019_11.tar.gz
 DIAMOND_URL=https://github.com/bbuchfink/diamond/releases/download/v$DIAMOND_VERSION/diamond-linux64.tar.gz
 SEQKIT_URL=https://github.com/shenwei356/seqkit/releases/download/v$SEQKIT_VERSION/seqkit_linux_amd64.tar.gz
-COG_FILES=(COGorg24.faa.gz cog-24.cog.csv cog-24.def.tab cog-24.fun.tab)
+COG_FILES=(COGorg24.faa.gz cog-24.cog.csv)
 
 fetch() {  # fetch <url> <dest>
     if [ -s "$2" ]; then echo "exists   $2"; return; fi

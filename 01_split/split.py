@@ -1,3 +1,10 @@
+"""Usage (from 01_split/): python split.py ../COGorg24.faa.gz
+
+Reads cog-24.cog.csv from the current directory and writes train.fasta, test.fasta,
+multi_domain.fasta, long_single.fasta, short_single.fasta and unlabeled.fasta next to it.
+"""
+import gzip
+import os
 import sys
 from typing import Dict, List
 import pandas as pd
@@ -15,27 +22,9 @@ MAPPINGS_CSV = 'cog-24.cog.csv'
 ALL_FASTA = sys.argv[1]
 
 if __name__ == "__main__":
-    mappings_df = pd.read_csv(MAPPINGS_CSV, header=None, names=[
-        "gene_id",
-        "ncbi_assembly_id",
-        "protein_id",
-        "length",
-        "cog_footprint_coordinates",
-        "length_of_cog_footprint",
-        "cog_id",
-        "reserved",
-        "cog_membership_class",
-        "psi_blast_bit_score",
-        "psi_blast_e_value",
-        "cog_profile_length",
-        "protein_footprint_coordinates"
-    ])
+    mappings_df = pd.read_csv(MAPPINGS_CSV, header=None, usecols=[2, 6], names=['protein_id', 'cog_id'])
 
-    available_proteins = set([record.id for record in SeqIO.parse(ALL_FASTA, "fasta")])
-
-    print(f"The number of available proteins with sequences: {len(available_proteins)}")
-
-    unique_records = mappings_df[['protein_id', 'cog_id']].drop_duplicates()
+    unique_records = mappings_df.drop_duplicates()
 
     counts = unique_records['protein_id'].value_counts()
     single_domain_proteins = unique_records[unique_records['protein_id'].map(counts) == 1]
@@ -101,12 +90,11 @@ if __name__ == "__main__":
 
     for key in records_dict.keys():
         try:
-            import os
             os.remove(f'{key}.fasta')
         except FileNotFoundError:
             pass
 
-    with gzip.open('../COGorg24.faa.gz', 'rt') as stream:
+    with gzip.open(ALL_FASTA, 'rt') as stream:
         for record in SeqIO.parse(stream, "fasta"):
             if record.id in train_ids:
                 append(records_dict, record, 'train')
@@ -120,7 +108,7 @@ if __name__ == "__main__":
                 append(records_dict, record, 'short_single')
             else:
                 append(records_dict, record, 'unlabeled')
-    
+
     for key, records in records_dict.items():
         if records:
             with open(f'{key}.fasta', 'a') as out_f:

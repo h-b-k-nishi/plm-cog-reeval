@@ -1,3 +1,8 @@
+"""Usage: python extract_embeddings.py <sequences.fasta>
+
+Writes <fasta name>embeddings_shorter_than_1024_(-2).npz (protein_ids, embeddings) to the
+current directory: ProteinBERT global embeddings, every sequence padded to 1024 tokens.
+"""
 import sys
 from pathlib import Path
 from proteinbert import load_pretrained_model
@@ -10,12 +15,10 @@ print(tf.__version__)
 print(tf.test.is_built_with_cuda())
 print(tf.config.list_physical_devices('GPU'))
 
-NUM_TOP_HITS = 10
 MAX_SEQ_LEN = 2 ** 10
 FASTA = sys.argv[1]
 OUT_NPZ = f'{Path(FASTA).name}embeddings_shorter_than_{MAX_SEQ_LEN}_(-2).npz'
 GLOBAL_LAYER_NAME = 'global-merge2-norm-block6'
-BATCH_SIZE_PREDICT = 2 ** 6
 
 print(f"Starting embedding extraction for {FASTA}...")
 
@@ -45,9 +48,7 @@ encoded_x = input_encoder.encode_X(seqs, MAX_SEQ_LEN)
 
 print("Encoded sequences.")
 
-embeddings = extracted_model.predict(encoded_x,
-                                    #  batch_size=BATCH_SIZE_PREDICT,
-                                     verbose=1)
+embeddings = extracted_model.predict(encoded_x, verbose=1)
 
 print("Embeddings generated.")
 

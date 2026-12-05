@@ -19,7 +19,6 @@
 splits_uniref90/
 splits_train/
 splits_test/
-results_model_analysis/
 extracted_top_hits/
 03_hits/results/
 04_uniref90/diamond__all_with_uniref90_very_sensitive/
