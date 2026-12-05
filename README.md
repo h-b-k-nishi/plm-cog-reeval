@@ -1,6 +1,7 @@
 # Data Leakage and Evaluation Bias in Protein Function Prediction with Protein Language Models
 
 Code to reproduce Tables 1–4 and Figure 1. Run every command from the repo root.
+Use the sbatch shell scripts if you can use Slurm.
 
 ```
 fetch_data.sh                          data download
@@ -25,7 +26,6 @@ conda env create -f env/requirement-gpu.yml        # .penv-gpu      cos_similari
 conda env create -f env/requirement-notebook.yml   # .penv-notebook step 5
 conda run -n .penv     pip install git+https://github.com/nadavbra/protein_bert.git
 conda run -n .penv-gpu pip install git+https://github.com/nadavbra/protein_bert.git
-export SLURM_TMPDIR=/tmp/$USER                     # outside SLURM
 ```
 
 ## 1. Data
@@ -36,26 +36,43 @@ bash 04_uniref90/split.sh            # -> splits_uniref90/uniref90.part_001..030
 cp COGorg24.faa.gz all.faa.gz
 ```
 
-## 2. Train / test split
+## 2–4. Pipeline without Slurm
 
 ```bash
+export SLURM_TMPDIR=/tmp/$USER
+
+# 2. train / test split
 (cd 01_split && bash ../run_pbert.sh split.py ../COGorg24.faa.gz)   # expected counts: 01_split/split.log
 cp 01_split/{train,test}.fasta .
-```
 
-## 3. ProteinBERT embeddings and PLM hits
-
-```bash
-sbatch slurm/push_job_extract.sh                                   # or: bash run_pbert.sh 02_embeddings/extract_embeddings.py train.fasta (and test.fasta)
+# 3. ProteinBERT embeddings and PLM hits
+bash run_pbert.sh 02_embeddings/extract_embeddings.py train.fasta
+bash run_pbert.sh 02_embeddings/extract_embeddings.py test.fasta
 bash run_pbert.sh 02_embeddings/merge_embeddings.py .              # -> merged_embeddings_shorter_than_1024_(-2).npz
-sbatch slurm/push_gpu_job.sh bash run_pbert-gpu.sh 03_hits/cos_similarity.py   # -> 03_hits/results/top_5_hits_cosine_similarity_train_test.csv
+bash run_pbert-gpu.sh 03_hits/cos_similarity.py                    # -> 03_hits/results/top_5_hits_cosine_similarity_train_test.csv
+
+# 4. DIAMOND hits
+./03_hits/diamond.sh test.fasta train.fasta                        # -> 03_hits/results/top_hits_results_test_train.csv
+for i in $(seq 1 30); do ./04_uniref90/run_diamond_split.sh all.faa.gz $i; done   # -> extracted_top_hits/*.csv
+mkdir -p 04_uniref90/diamond__all_with_uniref90_very_sensitive
+mv extracted_top_hits/*.csv 04_uniref90/diamond__all_with_uniref90_very_sensitive/
 ```
 
-## 4. DIAMOND hits
+## 2–4. Pipeline with Slurm
 
 ```bash
-sbatch slurm/push_job.sh ./03_hits/diamond.sh test.fasta train.fasta             # -> 03_hits/results/top_hits_results_test_train.csv
-sbatch slurm/push_job_array.sh ./04_uniref90/run_diamond_split.sh all.faa.gz    # -> extracted_top_hits/*.csv
+# 2. train / test split
+(cd 01_split && sbatch ../slurm/push_job.sh bash ../run_pbert.sh split.py ../COGorg24.faa.gz)
+cp 01_split/{train,test}.fasta .
+
+# 3. ProteinBERT embeddings and PLM hits
+sbatch slurm/push_job_extract.sh                                   # 4 chunks per fasta, 2 nodes
+bash run_pbert.sh 02_embeddings/merge_embeddings.py .
+sbatch slurm/push_gpu_job.sh bash run_pbert-gpu.sh 03_hits/cos_similarity.py
+
+# 4. DIAMOND hits
+sbatch slurm/push_job.sh ./03_hits/diamond.sh test.fasta train.fasta
+sbatch slurm/push_job_array.sh ./04_uniref90/run_diamond_split.sh all.faa.gz    # array 1-30
 mkdir -p 04_uniref90/diamond__all_with_uniref90_very_sensitive
 mv extracted_top_hits/*.csv 04_uniref90/diamond__all_with_uniref90_very_sensitive/
 ```
