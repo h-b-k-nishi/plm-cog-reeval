@@ -1,0 +1,21 @@
+# raw data and derived heavyweight artifacts (tens of GB); see README §1-4
+*.fasta
+*.faa
+*.faa.gz
+*.fasta.gz
+*.tsv
+*.npz
+*.dmnd
+cog-24.cog.csv
+splits_uniref90/
+results_model_analysis/
+extracted_top_hits/
+models_analysis/results/
+final__basic_cos_similarity_analysis/diamond__all_with_uniref90_very_sensitive/
+repro/outputs/
+repro/*.executed.ipynb
+diamond
+
+__pycache__/
+.ipynb_checkpoints/
+.DS_Store
