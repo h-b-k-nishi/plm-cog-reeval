@@ -6,7 +6,12 @@
 *.tsv
 *.npz
 *.dmnd
-cog-24.cog.csv
+/checksum.txt
+/cog-24.*
+01_split/cog-24.cog.csv
+03_hits/cog-24.cog.csv
+/uniref2019_11.tar.gz
+/diamond-linux64.tar.gz
 splits_uniref90/
 results_model_analysis/
 extracted_top_hits/

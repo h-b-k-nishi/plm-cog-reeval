@@ -6,6 +6,7 @@ The scripts are the originals; the only edits are the folder names inside hard-c
 
 ```
 repro_repo/
+├── fetch_data.sh                     download COG 2024 (+ DIAMOND, UniRef90 2019_11)
 ├── 01_split/split.py                 COG 2024 -> train.fasta / test.fasta
 ├── 02_embeddings/
 │   ├── extract_embeddings.py         ProteinBERT embeddings (padded to 1024)
@@ -34,10 +35,18 @@ The shell scripts were written for SLURM: with `set -u` they need `SLURM_TMPDIR`
 
 ## 1. Data
 
+```bash
+./fetch_data.sh --diamond --uniref90     # drop --uniref90 to skip the ~tens-of-GB UniRef90 download
+```
+
 | File | Source | Place at |
 |---|---|---|
-| `COGorg24.faa.gz`, `cog-24.cog.csv`, `cog-24.def.tab`, `cog-24.fun.tab` | https://ftp.ncbi.nlm.nih.gov/pub/COG/COG2024/data/ (verify against `checksum.txt` there) | repo root; copy `cog-24.cog.csv` also into `01_split/` and `03_hits/` |
-| UniRef90 release 2019_11 (`uniref90.fasta.gz`) | https://ftp.uniprot.org/pub/databases/uniprot/previous_releases/release-2019_11/uniref/ | split into 30 gzipped chunks `splits_uniref90/uniref90.part_001.fasta.gz` … `part_030` |
+| `COGorg24.faa.gz`, `cog-24.cog.csv`, `cog-24.def.tab`, `cog-24.fun.tab` | https://ftp.ncbi.nlm.nih.gov/pub/COG/COG2024/data/ (md5-checked against its `checksum.txt`) | repo root; `cog-24.cog.csv` symlinked into `01_split/` and `03_hits/` |
+| UniRef90 release 2019_11 (`uniref90.fasta.gz`) | https://ftp.uniprot.org/pub/databases/uniprot/previous_releases/release-2019_11/uniref/ | split with `seqkit split2 -p 30` into `splits_uniref90/uniref90.part_001.fasta.gz` … `part_030` |
+| DIAMOND v2.1.21 | https://github.com/bbuchfink/diamond/releases/tag/v2.1.21 | `./diamond` |
+
+The original UniRef90 splitting script is not archived; `seqkit split2 -p 30` reproduces the archived
+chunk names. Chunking does not affect the result, since only the best identity per query is kept.
 
 ## 2. Train / test split
 
@@ -110,7 +119,6 @@ Writes `05_tables_figure/outputs/`:
   wrapper that activated the Python environment and ran the given script; call the formatter directly.
 - `format_diamond.py` in `non-cog` mode raises `KeyError: 'cog_id'`. The archived UniRef90 CSVs
   (`,qseqid,pident` with an index column) match the output of `04_uniref90/extract.py`, so use that.
-- The script that split UniRef90 into 30 chunks is not archived.
 - `settings.py` and the shell scripts write to `results_model_analysis/`; the notebook reads
   `03_hits/results/`. The moves above bridge that; `results_model_analysis/` must exist beforehand.
 - Tables and the figure were pasted into the `.docx` by hand; there is no build script for the document.
