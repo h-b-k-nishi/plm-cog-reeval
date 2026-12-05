@@ -1,0 +1,14 @@
+name: .penv-notebook
+channels:
+  - conda-forge
+dependencies:
+  - python=3.13
+  - pip
+  - pip:
+      - pandas==3.0.0
+      - numpy==2.4.1
+      - biopython==1.86
+      - matplotlib==3.10.8
+      - seaborn==0.13.2
+      - jupyter
+      - nbconvert

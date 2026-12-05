@@ -41,11 +41,21 @@ case $SENSITIVITY in
     fast)
         OPTIONS+=(--fast)
         ;;
-    *)
-        OPTIONS+=(--"$SENSITIVITY")
+    very-sensitive)
+        OPTIONS+=(--very-sensitive)
         OPTIONS+=(--evalue 10)
         OPTIONS+=(--max-target-seqs 1000)
         OPTIONS+=(--max-hsps 0)
+        ;;
+    ultra-sensitive)
+        OPTIONS+=(--very-sensitive)
+        OPTIONS+=(--evalue 10)
+        OPTIONS+=(--max-target-seqs 1000)
+        OPTIONS+=(--max-hsps 0)
+        ;;
+    *)
+        echo "Unknown sensitivity level: $SENSITIVITY"
+        exit 1
         ;;
     esac
 
@@ -64,7 +74,7 @@ echo "Options: ${OPTIONS[@]}"
 
 echo "Alignment calculation completed."
 
-bash run_pbert.sh extract.py $LOCAL_DIR/$RESULT_TSV qseqid sseqid pident length evalue bitscore
+bash run_pbert.sh 04_uniref90/extract.py $LOCAL_DIR/$RESULT_TSV qseqid sseqid pident length evalue bitscore
 
 echo "Extraction completed."
 
