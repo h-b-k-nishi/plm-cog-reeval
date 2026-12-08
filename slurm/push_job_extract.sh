@@ -1,4 +1,5 @@
 #!/bin/bash
+#SBATCH -p long
 #SBATCH --constraint=xcnf
 #SBATCH -N 2
 #SBATCH -n 4

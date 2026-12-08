@@ -57,8 +57,8 @@ for arg in "$@"; do
         ./seqkit version
         ;;
     --uniref90)
-        fetch "$UNIREF_URL" uniref2019_11.tar.gz
         if [ -s uniref90.fasta.gz ]; then echo "exists   uniref90.fasta.gz"; else
+            fetch "$UNIREF_URL" uniref2019_11.tar.gz
             echo "extract  uniref90.fasta.gz"
             tar xzf uniref2019_11.tar.gz --wildcards --no-anchored 'uniref90.fasta.gz' --transform='s#.*/##'
         fi

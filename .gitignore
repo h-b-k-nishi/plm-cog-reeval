@@ -28,3 +28,8 @@ extracted_top_hits/
 __pycache__/
 .ipynb_checkpoints/
 .DS_Store
+
+# local session notes and scratch
+.claude/
+plan/
+temp/
