@@ -10,7 +10,7 @@ from typing import List
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from util.const import EXTRACTED_FOLDER, MIN_SEQ_LEN  # noqa: E402
+from util.const import EXTRACTED_FOLDER, MIN_SEQ_LEN
 
 
 def main(tsv_name: str, columns: List[str]) -> None:

@@ -13,8 +13,8 @@ import torch.nn.functional as F
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from util.const import COG_ID, COS_HITS_CSV, NUM_TOP_UNIQUE_HITS, QSEQID, SIMILARITY  # noqa: E402
-from initialize import initialize_data  # noqa: E402
+from util.const import COG_ID, COS_HITS_CSV, NUM_TOP_UNIQUE_HITS, QSEQID, SIMILARITY
+from initialize import initialize_data
 
 QUERY_BLOCK_SIZE = 2 ** 8
 

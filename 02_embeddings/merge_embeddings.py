@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from util.const import EMBEDDINGS_NPZ_SUFFIX, MERGED_EMBEDDINGS_NPZ  # noqa: E402
+from util.const import EMBEDDINGS_NPZ_SUFFIX, MERGED_EMBEDDINGS_NPZ
 
 
 def main() -> None:

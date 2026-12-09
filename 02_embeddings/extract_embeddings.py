@@ -13,7 +13,7 @@ from proteinbert import load_pretrained_model
 from tensorflow import keras
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from util.const import EMBEDDINGS_NPZ_SUFFIX, MAX_SEQ_LEN  # noqa: E402
+from util.const import EMBEDDINGS_NPZ_SUFFIX, MAX_SEQ_LEN
 
 GLOBAL_LAYER_NAME = 'global-merge2-norm-block6'
 

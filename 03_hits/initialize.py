@@ -9,7 +9,7 @@ import pandas as pd
 from Bio import SeqIO
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from util.const import COG_MAPPING_CSV, MERGED_EMBEDDINGS_NPZ, TEST_FASTA, TRAIN_FASTA  # noqa: E402
+from util.const import COG_MAPPING_CSV, MERGED_EMBEDDINGS_NPZ, TEST_FASTA, TRAIN_FASTA
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)

@@ -11,8 +11,8 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from util.const import COG_ID, DIAMOND_HITS_CSV, MIN_SEQ_LEN, NUM_TOP_UNIQUE_HITS, QSEQID, SIMILARITY  # noqa: E402
-from initialize import load_cog_mapping  # noqa: E402
+from util.const import COG_ID, DIAMOND_HITS_CSV, MIN_SEQ_LEN, NUM_TOP_UNIQUE_HITS, QSEQID, SIMILARITY
+from initialize import load_cog_mapping
 
 
 def get_top_hits(df: pd.DataFrame, mapping: Dict[str, str]) -> pd.DataFrame:

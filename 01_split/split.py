@@ -16,7 +16,7 @@ from Bio import SeqIO, SeqRecord
 from sklearn.model_selection import train_test_split
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from util.const import (  # noqa: E402
+from util.const import (
     COG_FASTA, COG_MAPPING_CSV, CUTOFF_NUM_MEMBERS, MAX_SEQ_LEN, MIN_SEQ_LEN, SEED,
     TEST_FASTA, TEST_PROPORTION, TRAIN_FASTA,
 )
