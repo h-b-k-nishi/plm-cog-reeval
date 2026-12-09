@@ -46,7 +46,7 @@ def main() -> None:
     Path(COS_HITS_CSV).parent.mkdir(parents=True, exist_ok=True)
 
     print("Initializing data...")
-    train_x, _, train_cog_id, test_x, test_protein_id, _, _ = initialize_data()
+    train_x, _, train_cog_id, test_x, test_protein_id, _ = initialize_data()
     k = max_topk(train_cog_id)
     print(f"Maximum topk distribution count (K): {k}")
     train_cog_id = np.array(train_cog_id).astype(str)

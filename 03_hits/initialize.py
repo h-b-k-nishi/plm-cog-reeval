@@ -34,8 +34,8 @@ def _subset(fasta: str, mapping: Dict[str, str], embeddings: np.ndarray,
     return embeddings[rows], protein_ids, cog_ids
 
 
-def initialize_data() -> Tuple[np.ndarray, List[str], List[str], np.ndarray, List[str], List[str], List[str]]:
-    """Return train_x, train_ids, train_cogs, test_x, test_ids, test_cogs, class_labels."""
+def initialize_data() -> Tuple[np.ndarray, List[str], List[str], np.ndarray, List[str], List[str]]:
+    """Return train_x, train_ids, train_cogs, test_x, test_ids, test_cogs."""
     logger.info("Loading mappings...")
     mapping = load_cog_mapping()
     logger.info("Loading embeddings...")
@@ -45,6 +45,5 @@ def initialize_data() -> Tuple[np.ndarray, List[str], List[str], np.ndarray, Lis
 
     train_x, train_ids, train_cogs = _subset(TRAIN_FASTA, mapping, embeddings, row_of)
     test_x, test_ids, test_cogs = _subset(TEST_FASTA, mapping, embeddings, row_of)
-    class_labels = sorted(set(train_cogs))
-    logger.info("Unique COG classes in training data: %d", len(class_labels))
-    return train_x, train_ids, train_cogs, test_x, test_ids, test_cogs, class_labels
+    logger.info("Unique COG classes in training data: %d", len(set(train_cogs)))
+    return train_x, train_ids, train_cogs, test_x, test_ids, test_cogs
