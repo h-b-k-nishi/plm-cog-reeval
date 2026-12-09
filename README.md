@@ -26,8 +26,7 @@ slurm/                                 sbatch wrappers
 conda env create -f env/requirement-penv.yml       # .penv          steps 1-4 (CPU)
 conda env create -f env/requirement-gpu.yml        # .penv-gpu      cos_similarity.py (CUDA)
 conda env create -f env/requirement-notebook.yml   # .penv-notebook step 5
-conda run -n .penv     pip install git+https://github.com/nadavbra/protein_bert.git
-conda run -n .penv-gpu pip install git+https://github.com/nadavbra/protein_bert.git
+conda run -n .penv pip install --no-deps git+https://github.com/nadavbra/protein_bert.git@83198c9
 ```
 
 ## 1. Data
