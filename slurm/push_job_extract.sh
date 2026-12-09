@@ -22,7 +22,7 @@ for fasta in "train" "test"; do
 	./seqkit split -p $NUM_SPLITS -O $folder_name "$fasta.fasta"
 	for file in $folder_name/*; do
 		base=$(basename $file)
-		srun -n1 -N1 -c32 --exclusive -o "%j_${base}.log" -e "%j_${base}.log" bash run_pbert.sh 02_embeddings/extract_embeddings.py $file &
+		srun -n1 -N1 -c32 --exclusive -o "%j_${base}.log" -e "%j_${base}.log" bash util/run_pbert.sh 02_embeddings/extract_embeddings.py $file &
 	done
 	wait
 done

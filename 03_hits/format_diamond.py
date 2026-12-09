@@ -1,51 +1,42 @@
-"""Usage: format_diamond.py <diamond.tsv> <column names...>
+"""Usage (from the repo root): python 03_hits/format_diamond.py <diamond.tsv> <column names...>
 
-Keeps alignments of length >= 100, maps every subject to its COG and writes, per query,
-the top NUM_TOP_UNIQUE_HITS COGs by best identity to <OUT_FOLDER>top_hits_<tsv name>.csv.
+Keeps alignments of length >= MIN_SEQ_LEN, maps every subject to its COG and writes, per query,
+the top NUM_TOP_UNIQUE_HITS COGs by best identity -> DIAMOND_HITS_CSV.
 """
 import sys
 from pathlib import Path
+from typing import Dict, List
+
 import pandas as pd
-from settings import (
-    COG_ID,
-    NUM_TOP_UNIQUE_HITS,
-    COG_MAPPINGS_DICT,
-    OUT_FOLDER,
-    QSEQID,
-    SIMILARITY
-)
 
-CUTOFF_LENGTH = 100
-
-tsv_name = sys.argv[1]
-columns = sys.argv[2:]
-output_csv = f"{OUT_FOLDER}top_hits_{Path(tsv_name).with_suffix('.csv').name}"
-
-print(f"Processing {tsv_name}, saving to {output_csv}")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from util.const import COG_ID, DIAMOND_HITS_CSV, MIN_SEQ_LEN, NUM_TOP_UNIQUE_HITS, QSEQID, SIMILARITY  # noqa: E402
+from initialize import load_cog_mapping  # noqa: E402
 
 
-def get_top_hits(df):
-    df = df[df['length'] >= CUTOFF_LENGTH].copy()
-    df['cog_id'] = df['sseqid'].map(COG_MAPPINGS_DICT)
+def get_top_hits(df: pd.DataFrame, mapping: Dict[str, str]) -> pd.DataFrame:
+    df = df[df['length'] >= MIN_SEQ_LEN].copy()
+    df['cog_id'] = df['sseqid'].map(mapping)
     assert df['cog_id'].notnull().all(), "Some sseqid values do not have corresponding COG IDs in the mapping."
-    top_identity_per_family = df.groupby(['qseqid', 'cog_id'])['pident'].max().reset_index()
-    top_identity_per_family = top_identity_per_family.sort_values(by='pident', ascending=False)
-    return top_identity_per_family.groupby('qseqid', as_index=False).head(NUM_TOP_UNIQUE_HITS)
+    best = df.groupby(['qseqid', 'cog_id'])['pident'].max().reset_index().sort_values('pident', ascending=False)
+    return best.groupby('qseqid', as_index=False).head(NUM_TOP_UNIQUE_HITS)
 
 
-records = []
+def main(tsv_name: str, columns: List[str]) -> None:
+    Path(DIAMOND_HITS_CSV).parent.mkdir(parents=True, exist_ok=True)
+    mapping = load_cog_mapping()
+    print(f"Processing {tsv_name}, saving to {DIAMOND_HITS_CSV}")
+    records = []
+    for chunk in pd.read_csv(tsv_name, sep='\t', header=None, names=columns, chunksize=1_000_000):
+        records.append(get_top_hits(chunk, mapping))
+        print(f"Processed chunk with shape {chunk.shape}, extracted {records[-1].shape} top hits.")
 
-print(f"Loading DIAMOND results from {tsv_name}...")
+    top = pd.concat(records, ignore_index=True)
+    top = top.rename(columns={'qseqid': QSEQID, 'cog_id': COG_ID, 'pident': SIMILARITY})
+    top[[QSEQID, COG_ID, SIMILARITY]].to_csv(DIAMOND_HITS_CSV, index=False)
+    print(f"Saved top identities to {DIAMOND_HITS_CSV}.")
 
-for chunk in pd.read_csv(tsv_name, sep='\t', header=None, names=columns, chunksize=1000000):
-    extracted_chunk = get_top_hits(chunk)
-    records.append(extracted_chunk)
-    print(f"Processed chunk with shape {chunk.shape}, extracted {extracted_chunk.shape} top hits.")
 
-print(f"Concatenating results from {len(records)} chunks...")
-
-top_identities = pd.concat(records, ignore_index=True)
-top_identities = top_identities.rename(columns={'qseqid': QSEQID, 'cog_id': COG_ID, 'pident': SIMILARITY})
-top_identities[[QSEQID, COG_ID, SIMILARITY]].to_csv(output_csv, index=False)
-
-print(f"Saved top identities to {output_csv}.")
+if __name__ == '__main__':
+    main(sys.argv[1], sys.argv[2:])

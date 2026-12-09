@@ -36,11 +36,6 @@ for f in "${COG_FILES[@]}"; do
     [ "$want" = "$have" ] || { echo "md5 mismatch: $f" >&2; exit 1; }
 done
 
-# where the scripts expect copies: split.py reads cog-24.cog.csv from its cwd (01_split/),
-# reproduce_all.ipynb reads ../03_hits/cog-24.cog.csv
-ln -sf ../cog-24.cog.csv 01_split/cog-24.cog.csv
-ln -sf ../cog-24.cog.csv 03_hits/cog-24.cog.csv
-
 # ---------------------------------------------------------------- optional
 for arg in "$@"; do
     case $arg in

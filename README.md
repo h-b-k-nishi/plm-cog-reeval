@@ -5,14 +5,16 @@ Use the sbatch shell scripts if you can use Slurm.
 
 ```
 fetch_data.sh                          data download
-run_pbert.sh, run_pbert-gpu.sh         conda wrappers: bash run_pbert.sh script.py args
+util/const.py                          every file name and cutoff; imported by all scripts and the notebook
+util/run_pbert.sh, run_pbert-gpu.sh    conda wrappers: bash util/run_pbert.sh script.py args
+util/diamond.sh                        DIAMOND very-sensitive query vs target + post-processing script
 env/                                   conda environments
 slurm/                                 sbatch wrappers
 01_split/split.py                      COG 2024 -> train.fasta / test.fasta
 02_embeddings/extract_embeddings.py    ProteinBERT embeddings
 02_embeddings/merge_embeddings.py      merge per-chunk .npz
 03_hits/cos_similarity.py              PLM top-5 COGs per test protein
-03_hits/diamond.sh, format_diamond.py  DIAMOND top-5 COGs per test protein
+03_hits/format_diamond.py              DIAMOND top-5 COGs per test protein
 04_uniref90/split.sh                   UniRef90 -> 30 chunks
 04_uniref90/run_diamond_split.sh       DIAMOND vs one chunk -> best identity per protein
 05_tables_figure/reproduce_all.ipynb   Tables 1–4, Figure 1
@@ -33,7 +35,6 @@ conda run -n .penv-gpu pip install git+https://github.com/nadavbra/protein_bert.
 ```bash
 ./fetch_data.sh --tools --uniref90   # COG 2024 (NCBI FTP, md5-checked), ./diamond v2.1.21, ./seqkit, UniRef90 2019_11
 bash 04_uniref90/split.sh            # -> splits_uniref90/uniref90.part_001..030.fasta.gz
-cp COGorg24.faa.gz all.faa.gz
 ```
 
 ## 2–4. Pipeline without Slurm
@@ -42,18 +43,17 @@ cp COGorg24.faa.gz all.faa.gz
 export SLURM_TMPDIR=/tmp/$USER
 
 # 2. train / test split
-(cd 01_split && bash ../run_pbert.sh split.py ../COGorg24.faa.gz)   # expected counts: 01_split/split.log
-cp 01_split/{train,test}.fasta .
+bash util/run_pbert.sh 01_split/split.py                           # -> train.fasta, test.fasta; expected counts: 01_split/split.log
 
 # 3. ProteinBERT embeddings and PLM hits
-bash run_pbert.sh 02_embeddings/extract_embeddings.py train.fasta
-bash run_pbert.sh 02_embeddings/extract_embeddings.py test.fasta
-bash run_pbert.sh 02_embeddings/merge_embeddings.py .              # -> merged_embeddings_shorter_than_1024_(-2).npz
-bash run_pbert-gpu.sh 03_hits/cos_similarity.py                    # -> 03_hits/results/top_5_hits_cosine_similarity_train_test.csv
+bash util/run_pbert.sh 02_embeddings/extract_embeddings.py train.fasta
+bash util/run_pbert.sh 02_embeddings/extract_embeddings.py test.fasta
+bash util/run_pbert.sh 02_embeddings/merge_embeddings.py           # -> merged_embeddings_shorter_than_1024_(-2).npz
+bash util/run_pbert-gpu.sh 03_hits/cos_similarity.py               # -> 03_hits/results/top_5_hits_cosine_similarity_train_test.csv
 
 # 4. DIAMOND hits
-./03_hits/diamond.sh test.fasta train.fasta                        # -> 03_hits/results/top_hits_results_test_train.csv
-for i in $(seq 1 30); do ./04_uniref90/run_diamond_split.sh all.faa.gz $i; done   # -> extracted_top_hits/*.csv
+./util/diamond.sh test.fasta train.fasta 03_hits/format_diamond.py # -> 03_hits/results/top_hits_results_test_train.csv
+for i in $(seq 1 30); do ./04_uniref90/run_diamond_split.sh $i; done   # -> extracted_top_hits/*.csv
 mkdir -p 04_uniref90/diamond__all_with_uniref90_very_sensitive
 mv extracted_top_hits/*.csv 04_uniref90/diamond__all_with_uniref90_very_sensitive/
 ```
@@ -62,17 +62,16 @@ mv extracted_top_hits/*.csv 04_uniref90/diamond__all_with_uniref90_very_sensitiv
 
 ```bash
 # 2. train / test split
-(cd 01_split && sbatch ../slurm/push_job.sh bash ../run_pbert.sh split.py ../COGorg24.faa.gz)
-cp 01_split/{train,test}.fasta .
+sbatch slurm/push_job.sh bash util/run_pbert.sh 01_split/split.py
 
 # 3. ProteinBERT embeddings and PLM hits
 sbatch slurm/push_job_extract.sh                                   # 4 chunks per fasta, 2 nodes
-bash run_pbert.sh 02_embeddings/merge_embeddings.py .
-sbatch slurm/push_gpu_job.sh bash run_pbert-gpu.sh 03_hits/cos_similarity.py
+bash util/run_pbert.sh 02_embeddings/merge_embeddings.py
+sbatch slurm/push_gpu_job.sh bash util/run_pbert-gpu.sh 03_hits/cos_similarity.py
 
 # 4. DIAMOND hits
-sbatch slurm/push_job.sh ./03_hits/diamond.sh test.fasta train.fasta
-sbatch slurm/push_job_array.sh ./04_uniref90/run_diamond_split.sh all.faa.gz    # array 1-30
+sbatch slurm/push_job.sh ./util/diamond.sh test.fasta train.fasta 03_hits/format_diamond.py
+sbatch slurm/push_job_array.sh ./04_uniref90/run_diamond_split.sh  # array 1-30
 mkdir -p 04_uniref90/diamond__all_with_uniref90_very_sensitive
 mv extracted_top_hits/*.csv 04_uniref90/diamond__all_with_uniref90_very_sensitive/
 ```

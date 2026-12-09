@@ -1,115 +1,88 @@
-"""Usage (from 01_split/): python split.py ../COGorg24.faa.gz
+"""Usage (from the repo root): python 01_split/split.py
 
-Reads cog-24.cog.csv from the current directory and writes train.fasta, test.fasta,
-multi_domain.fasta, long_single.fasta, short_single.fasta and unlabeled.fasta next to it.
+Reads COGorg24.faa.gz and cog-24.cog.csv and writes train.fasta / test.fasta to the repo root.
+Eligible proteins are single-domain, MIN_SEQ_LEN..MAX_SEQ_LEN residues long, and belong to a
+family with at least CUTOFF_NUM_MEMBERS such proteins; they are split 2:1 stratified by family.
+Expected counts: 01_split/split.log.
 """
 import gzip
 import os
 import sys
-from typing import Dict, List
+from pathlib import Path
+from typing import Dict, List, Set
+
 import pandas as pd
 from Bio import SeqIO, SeqRecord
 from sklearn.model_selection import train_test_split
 
-SEED = 1234567890
-TEST_PROPORTION = 1 / 3
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from util.const import (  # noqa: E402
+    COG_FASTA, COG_MAPPING_CSV, CUTOFF_NUM_MEMBERS, MAX_SEQ_LEN, MIN_SEQ_LEN, SEED,
+    TEST_FASTA, TEST_PROPORTION, TRAIN_FASTA,
+)
+
 _BATCH_SIZE = 1000
-MAX_SEQ_LEN = 2 ** 10 - 2 # accounting for special tokens
-MIN_SEQ_LEN = 100 # same for the diamond analysis cutoff
-# At least 100 members for a family to be included in the dataset
-CUTOFF_NUM_MEMBERS = 100
-MAPPINGS_CSV = 'cog-24.cog.csv'
-ALL_FASTA = sys.argv[1]
 
-if __name__ == "__main__":
-    mappings_df = pd.read_csv(MAPPINGS_CSV, header=None, usecols=[2, 6], names=['protein_id', 'cog_id'])
 
+def medium_protein_ids(fasta_gz: str) -> Set[str]:
+    """Ids of proteins with MIN_SEQ_LEN <= length <= MAX_SEQ_LEN."""
+    with gzip.open(fasta_gz, 'rt') as stream:
+        return {r.id for r in SeqIO.parse(stream, 'fasta') if MIN_SEQ_LEN <= len(r.seq) <= MAX_SEQ_LEN}
+
+
+def write_subsets(fasta_gz: str, subsets: Dict[str, Set[str]]) -> None:
+    """Stream fasta_gz once and append each record to the file of the subset containing its id."""
+    buffers: Dict[str, List[SeqRecord.SeqRecord]] = {name: [] for name in subsets}
+
+    def flush(name: str) -> None:
+        with open(name, 'a') as out_f:
+            SeqIO.write(buffers[name], out_f, 'fasta')
+        buffers[name].clear()
+
+    for name in subsets:
+        if os.path.exists(name):
+            os.remove(name)
+    with gzip.open(fasta_gz, 'rt') as stream:
+        for record in SeqIO.parse(stream, 'fasta'):
+            for name, ids in subsets.items():
+                if record.id in ids:
+                    buffers[name].append(record)
+                    if len(buffers[name]) >= _BATCH_SIZE:
+                        flush(name)
+                    break
+    for name in subsets:
+        if buffers[name]:
+            flush(name)
+
+
+def main() -> None:
+    mappings_df = pd.read_csv(COG_MAPPING_CSV, header=None, usecols=[2, 6], names=['protein_id', 'cog_id'])
     unique_records = mappings_df.drop_duplicates()
-
     counts = unique_records['protein_id'].value_counts()
-    single_domain_proteins = unique_records[unique_records['protein_id'].map(counts) == 1]
-    multi_domain_proteins = unique_records[unique_records['protein_id'].map(counts) > 1]
+    single_domain = unique_records[unique_records['protein_id'].map(counts) == 1]
+    multi_domain = unique_records[unique_records['protein_id'].map(counts) > 1]
 
-    long_proteins_list = []
-    short_proteins_list = []
+    medium_single = single_domain[single_domain['protein_id'].isin(medium_protein_ids(COG_FASTA))]
+    eligible_families = medium_single['cog_id'].value_counts().loc[lambda c: c >= CUTOFF_NUM_MEMBERS].index
+    eligible = medium_single[medium_single['cog_id'].isin(eligible_families)]
 
-    with gzip.open(ALL_FASTA, 'rt') as stream:
-        for record in SeqIO.parse(stream, "fasta"):
-            if len(record.seq) > MAX_SEQ_LEN:
-                long_proteins_list.append(record.id)
-            elif len(record.seq) < MIN_SEQ_LEN:
-                short_proteins_list.append(record.id)
-
-    long_proteins_set = set(long_proteins_list)
-    short_proteins_set = set(short_proteins_list)
-
-    medium_single_proteins = single_domain_proteins[(~single_domain_proteins['protein_id'].isin(long_proteins_set)) & (~single_domain_proteins['protein_id'].isin(short_proteins_set))]
-    long_single_proteins = single_domain_proteins[single_domain_proteins['protein_id'].isin(long_proteins_set)]
-    short_single_proteins = single_domain_proteins[single_domain_proteins['protein_id'].isin(short_proteins_set)]
-
-    eligible_families = medium_single_proteins['cog_id'].value_counts().loc[lambda counts: counts >= CUTOFF_NUM_MEMBERS].index
-    eligible_single_proteins = medium_single_proteins[medium_single_proteins['cog_id'].isin(eligible_families)]
-
-    print(f"Total single-domain proteins: {len(single_domain_proteins)}")
-    print(f"Total multi-domain proteins: {len(multi_domain_proteins['protein_id'].unique())}")
-    print(f"Total eligible proteins: {len(eligible_single_proteins)}")
-    print(f"Total long proteins: {len(long_single_proteins)}")
-    print(f"Total short proteins: {len(short_single_proteins)}")
-    print(f"Total medium proteins: {len(medium_single_proteins)}")
-    print(f"Total familes: {len(mappings_df['cog_id'].unique())}")
+    print(f"Total single-domain proteins: {len(single_domain)}")
+    print(f"Total multi-domain proteins: {multi_domain['protein_id'].nunique()}")
+    print(f"Total eligible proteins: {len(eligible)}")
+    print(f"Total medium proteins: {len(medium_single)}")
+    print(f"Total familes: {mappings_df['cog_id'].nunique()}")
     print(f"Total eligible families: {len(eligible_families)}")
 
     train_set, test_set = train_test_split(
-        eligible_single_proteins,
-        test_size=TEST_PROPORTION,
-        random_state=SEED,
-        stratify=eligible_single_proteins['cog_id']
+        eligible, test_size=TEST_PROPORTION, random_state=SEED, stratify=eligible['cog_id']
     )
-
-    train_ids = set(train_set['protein_id'].values)
-    test_ids = set(test_set['protein_id'].values)
-    multi_domain_ids = set(multi_domain_proteins['protein_id'].values)
-    long_ids = set(long_single_proteins['protein_id'].values)
-    short_ids = set(short_single_proteins['protein_id'].values)
-
+    train_ids = set(train_set['protein_id'])
+    test_ids = set(test_set['protein_id'])
     print(f"Train set: {len(train_ids)} proteins, {train_set['cog_id'].nunique()} families")
     print(f"Test set: {len(test_ids)} proteins, {test_set['cog_id'].nunique()} families")
-    print(f"Multi-domain set: {len(multi_domain_ids)} proteins")
-    print(f"Long single-domain set: {len(long_ids)} proteins")
-    print(f"Short single-domain set: {len(short_ids)} proteins")
 
-    def append(records_dict: Dict[str, List[SeqRecord.SeqRecord]] , record: SeqRecord.SeqRecord, subset: str):
-        records_dict[subset].append(record)
-        if len(records_dict[subset]) >= _BATCH_SIZE:
-            with open(f'{subset}.fasta', 'a') as out_f:
-                SeqIO.write(records_dict[subset], out_f, 'fasta')
-            records_dict[subset].clear()
-        return
+    write_subsets(COG_FASTA, {TRAIN_FASTA: train_ids, TEST_FASTA: test_ids})
 
-    records_dict = {'train': [], 'test': [], 'multi_domain': [], 'unlabeled': [], 'long_single': [], 'short_single': []}
 
-    for key in records_dict.keys():
-        try:
-            os.remove(f'{key}.fasta')
-        except FileNotFoundError:
-            pass
-
-    with gzip.open(ALL_FASTA, 'rt') as stream:
-        for record in SeqIO.parse(stream, "fasta"):
-            if record.id in train_ids:
-                append(records_dict, record, 'train')
-            elif record.id in test_ids:
-                append(records_dict, record, 'test')
-            elif record.id in multi_domain_ids:
-                append(records_dict, record, 'multi_domain')
-            elif record.id in long_ids:
-                append(records_dict, record, 'long_single')
-            elif record.id in short_ids:
-                append(records_dict, record, 'short_single')
-            else:
-                append(records_dict, record, 'unlabeled')
-
-    for key, records in records_dict.items():
-        if records:
-            with open(f'{key}.fasta', 'a') as out_f:
-                SeqIO.write(records, out_f, 'fasta')
+if __name__ == '__main__':
+    main()

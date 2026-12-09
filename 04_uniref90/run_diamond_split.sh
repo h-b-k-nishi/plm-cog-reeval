@@ -1,11 +1,9 @@
 #!/bin/bash
-
+# Usage (from the repo root): ./04_uniref90/run_diamond_split.sh <chunk id 1..30>
+# DIAMOND COGorg24.faa.gz vs one UniRef90 chunk -> extracted_top_hits/top_hits_results_COGorg24_uniref90.part_<id>.csv
 set -euo pipefail
 
-query_file=$1
-id=$2
-target_file=$(printf "uniref90.part_%03d.fasta.gz" $id)
-folder="splits_uniref90"
+id=$1
+target_file=$(printf "splits_uniref90/uniref90.part_%03d.fasta.gz" "$id")
 
-./04_uniref90/diamond.sh $query_file $folder/$target_file
-
+./util/diamond.sh COGorg24.faa.gz "$target_file" 04_uniref90/extract.py

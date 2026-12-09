@@ -1,100 +1,80 @@
-from Bio import SeqIO
-import pandas as pd
+"""Usage (from the repo root): python 03_hits/cos_similarity.py   (needs a CUDA GPU)
+
+For every test protein, the NUM_TOP_UNIQUE_HITS most similar training families by ProteinBERT
+cosine similarity (best member per family) -> COS_HITS_CSV.
+"""
+import sys
+from pathlib import Path
+
 import numpy as np
-from settings import (
-    OUT_CSV_TEMPLATE,
-    NUM_TOP_UNIQUE_HITS,
-    QSEQID,
-    COG_ID,
-    SIMILARITY
-)
+import pandas as pd
 import torch
 import torch.nn.functional as F
-from initialize import initialize_data
 
-assert torch.cuda.is_available(), 'CUDA is not available. Please run on a machine with a GPU.'
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from util.const import COG_ID, COS_HITS_CSV, NUM_TOP_UNIQUE_HITS, QSEQID, SIMILARITY  # noqa: E402
+from initialize import initialize_data  # noqa: E402
 
 QUERY_BLOCK_SIZE = 2 ** 8
-output_csv = OUT_CSV_TEMPLATE(method="cosine_similarity")
 
-print("Initializing data...")
 
-train_embeddings, train_protein_id, train_cog_id, test_embeddings, test_protein_id, test_cog_id, class_labels = initialize_data()
+def max_topk(train_cog_id) -> int:
+    """Hits to request so that the top NUM_TOP_UNIQUE_HITS largest families cannot fill them alone."""
+    counts = pd.Series(train_cog_id).value_counts()
+    return int(counts.iloc[:NUM_TOP_UNIQUE_HITS].sum())
 
-print("Calculating maximum topk distributions...")
 
-K = 0
-cnt_cog_ids = {}
-for cog_id in train_cog_id:
-    cnt_cog_ids[cog_id] = cnt_cog_ids.get(cog_id, 0) + 1
-sorted_cnts = sorted(cnt_cog_ids.values(), reverse=True)
-for i, cnt in enumerate(sorted_cnts):
-    if i < NUM_TOP_UNIQUE_HITS:
-        K += cnt
-    else:
-        break
+def top_unique_indices(topk_cog_ids: np.ndarray) -> np.ndarray:
+    """Per query row, the column indices of the first NUM_TOP_UNIQUE_HITS distinct COGs."""
+    out = []
+    for row in topk_cog_ids:
+        seen, keep = set(), []
+        for idx, cog_id in enumerate(row):
+            if cog_id not in seen:
+                seen.add(cog_id)
+                keep.append(idx)
+                if len(keep) == NUM_TOP_UNIQUE_HITS:
+                    break
+        assert len(keep) == NUM_TOP_UNIQUE_HITS, f"fewer than {NUM_TOP_UNIQUE_HITS} unique hits in a row"
+        out.append(keep)
+    return np.array(out)
 
-print(f"Maximum topk distribution count (K): {K}")
 
-print("Starting similarity computation...")
+def main() -> None:
+    assert torch.cuda.is_available(), 'CUDA is not available. Please run on a machine with a GPU.'
+    Path(COS_HITS_CSV).parent.mkdir(parents=True, exist_ok=True)
 
-with torch.no_grad():
-    train_embeddings = torch.from_numpy(np.array(train_embeddings)).cuda()
-    train_embeddings = F.normalize(train_embeddings, p=2, dim=1)
-
-records = []
-
-for i in range(0, len(test_embeddings), QUERY_BLOCK_SIZE):
-    end_i = min(i + QUERY_BLOCK_SIZE, len(test_embeddings))
-    with torch.no_grad():
-        query_block_embeddings = torch.from_numpy(np.array(test_embeddings[i:end_i])).cuda()
-        query_block_embeddings = F.normalize(query_block_embeddings, p=2, dim=1)
-    query_block_protein_ids = test_protein_id[i:end_i]
-
-    print(f'Processing query block {i // QUERY_BLOCK_SIZE + 1} out of {(len(test_embeddings) + QUERY_BLOCK_SIZE - 1) // QUERY_BLOCK_SIZE}...')
+    print("Initializing data...")
+    train_x, _, train_cog_id, test_x, test_protein_id, _, _ = initialize_data()
+    k = max_topk(train_cog_id)
+    print(f"Maximum topk distribution count (K): {k}")
+    train_cog_id = np.array(train_cog_id).astype(str)
 
     with torch.no_grad():
-        similarity_matrix = query_block_embeddings @ train_embeddings.T
-        topk_values, topk_indices = torch.topk(similarity_matrix, K, dim=1)
-        topk_values = topk_values.cpu().numpy()
-        topk_indices = topk_indices.cpu().numpy()
-    
-    print(f'Finished computing similarities for query block {i // QUERY_BLOCK_SIZE + 1}. Now selecting top unique hits...')
-    
-    topk_cog_ids = np.array(train_cog_id)[topk_indices]
-    topk_cog_ids = topk_cog_ids.astype(str)
-    topk_dedup_indices = [[] for _ in range(end_i - i)]
-    for j in range(end_i - i):
-        seen_cog_ids = set()
-        first_cog_id = topk_cog_ids[j][0]
-        seen_cog_ids.add(first_cog_id)
-        topk_dedup_indices[j].append(0)
-        for idx in range(1, K):
-            cog_id = topk_cog_ids[j][idx]
-            if first_cog_id == cog_id:
-                continue
-            if cog_id not in seen_cog_ids:
-                seen_cog_ids.add(cog_id)
-                topk_dedup_indices[j].append(idx)
-            if len(seen_cog_ids) >= NUM_TOP_UNIQUE_HITS:
-                break
-        assert len(topk_dedup_indices[j]) >= NUM_TOP_UNIQUE_HITS, f"Less than {NUM_TOP_UNIQUE_HITS} unique hits found for query index {j} in block {i // QUERY_BLOCK_SIZE + 1}."
-    topk_dedup_indices = np.array(topk_dedup_indices)
-    topk_dedup_values = np.take_along_axis(topk_values, topk_dedup_indices, axis=1)
-    topk_dedup_cog_ids = np.take_along_axis(topk_cog_ids, topk_dedup_indices, axis=1)
-    assert topk_dedup_values.shape[1] == NUM_TOP_UNIQUE_HITS, f"Expected {NUM_TOP_UNIQUE_HITS} unique hits, but got {topk_dedup_values.shape[1]}."
+        train_emb = F.normalize(torch.from_numpy(np.asarray(train_x)).cuda(), p=2, dim=1)
 
-    records.append(
-        pd.DataFrame({
-            QSEQID: np.repeat(query_block_protein_ids, NUM_TOP_UNIQUE_HITS),
-            COG_ID: topk_dedup_cog_ids.flatten(),
-            SIMILARITY: topk_dedup_values.flatten()
-        })
-    )
+    records = []
+    n_blocks = (len(test_x) + QUERY_BLOCK_SIZE - 1) // QUERY_BLOCK_SIZE
+    for b, i in enumerate(range(0, len(test_x), QUERY_BLOCK_SIZE), 1):
+        end_i = min(i + QUERY_BLOCK_SIZE, len(test_x))
+        print(f'Processing query block {b} out of {n_blocks}...')
+        with torch.no_grad():
+            query = F.normalize(torch.from_numpy(np.asarray(test_x[i:end_i])).cuda(), p=2, dim=1)
+            topk_values, topk_indices = torch.topk(query @ train_emb.T, k, dim=1)
+            topk_values, topk_indices = topk_values.cpu().numpy(), topk_indices.cpu().numpy()
 
-    print(f'Finished processing query block {i // QUERY_BLOCK_SIZE + 1}.')
+        topk_cog_ids = train_cog_id[topk_indices]
+        keep = top_unique_indices(topk_cog_ids)
+        records.append(pd.DataFrame({
+            QSEQID: np.repeat(test_protein_id[i:end_i], NUM_TOP_UNIQUE_HITS),
+            COG_ID: np.take_along_axis(topk_cog_ids, keep, axis=1).flatten(),
+            SIMILARITY: np.take_along_axis(topk_values, keep, axis=1).flatten(),
+        }))
 
-df = pd.concat(records, ignore_index=True)
-df.to_csv(output_csv, index=False)
+    pd.concat(records, ignore_index=True).to_csv(COS_HITS_CSV, index=False)
+    print(f'Similarity hits saved to {COS_HITS_CSV}.')
 
-print(f'Similarity hits saved to {output_csv}.')
+
+if __name__ == '__main__':
+    main()
