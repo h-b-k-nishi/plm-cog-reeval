@@ -31,3 +31,4 @@ __pycache__/
 .claude/
 plan/
 temp/
+logs/

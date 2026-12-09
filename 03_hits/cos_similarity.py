@@ -3,6 +3,7 @@
 For every test protein, the NUM_TOP_UNIQUE_HITS most similar training families by ProteinBERT
 cosine similarity (best member per family) -> COS_HITS_CSV.
 """
+import logging
 import sys
 from pathlib import Path
 
@@ -14,7 +15,10 @@ import torch.nn.functional as F
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from util.const import COG_ID, COS_HITS_CSV, NUM_TOP_UNIQUE_HITS, QSEQID, SIMILARITY
+from util.log import setup_logging
 from initialize import initialize_data
+
+logger = logging.getLogger(__name__)
 
 QUERY_BLOCK_SIZE = 2 ** 8
 
@@ -42,13 +46,14 @@ def top_unique_indices(topk_cog_ids: np.ndarray) -> np.ndarray:
 
 
 def main() -> None:
+    setup_logging('cos_similarity')
     assert torch.cuda.is_available(), 'CUDA is not available. Please run on a machine with a GPU.'
     Path(COS_HITS_CSV).parent.mkdir(parents=True, exist_ok=True)
 
-    print("Initializing data...")
+    logger.info("Initializing data...")
     train_x, _, train_cog_id, test_x, test_protein_id, _ = initialize_data()
     k = max_topk(train_cog_id)
-    print(f"Maximum topk distribution count (K): {k}")
+    logger.info(f"Maximum topk distribution count (K): {k}")
     train_cog_id = np.array(train_cog_id).astype(str)
 
     with torch.no_grad():
@@ -58,7 +63,7 @@ def main() -> None:
     n_blocks = (len(test_x) + QUERY_BLOCK_SIZE - 1) // QUERY_BLOCK_SIZE
     for b, i in enumerate(range(0, len(test_x), QUERY_BLOCK_SIZE), 1):
         end_i = min(i + QUERY_BLOCK_SIZE, len(test_x))
-        print(f'Processing query block {b} out of {n_blocks}...')
+        logger.info(f'Processing query block {b} out of {n_blocks}...')
         with torch.no_grad():
             query = F.normalize(torch.from_numpy(np.asarray(test_x[i:end_i])).cuda(), p=2, dim=1)
             topk_values, topk_indices = torch.topk(query @ train_emb.T, k, dim=1)
@@ -73,7 +78,7 @@ def main() -> None:
         }))
 
     pd.concat(records, ignore_index=True).to_csv(COS_HITS_CSV, index=False)
-    print(f'Similarity hits saved to {COS_HITS_CSV}.')
+    logger.info(f'Similarity hits saved to {COS_HITS_CSV}.')
 
 
 if __name__ == '__main__':

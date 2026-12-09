@@ -6,6 +6,7 @@ family with at least CUTOFF_NUM_MEMBERS such proteins; they are split 2:1 strati
 Expected counts: 01_split/split.log.
 """
 import gzip
+import logging
 import os
 import sys
 from pathlib import Path
@@ -20,6 +21,9 @@ from util.const import (
     COG_FASTA, COG_MAPPING_CSV, CUTOFF_NUM_MEMBERS, MAX_SEQ_LEN, MIN_SEQ_LEN, SEED,
     TEST_FASTA, TEST_PROPORTION, TRAIN_FASTA,
 )
+from util.log import setup_logging
+
+logger = logging.getLogger(__name__)
 
 _BATCH_SIZE = 1000
 
@@ -56,6 +60,7 @@ def write_subsets(fasta_gz: str, subsets: Dict[str, Set[str]]) -> None:
 
 
 def main() -> None:
+    setup_logging('split')
     mappings_df = pd.read_csv(COG_MAPPING_CSV, header=None, usecols=[2, 6], names=['protein_id', 'cog_id'])
     unique_records = mappings_df.drop_duplicates()
     single_domain = unique_records[unique_records['protein_id'].map(unique_records['protein_id'].value_counts()) == 1]
@@ -64,19 +69,19 @@ def main() -> None:
     eligible_families = medium_single['cog_id'].value_counts().loc[lambda c: c >= CUTOFF_NUM_MEMBERS].index
     eligible = medium_single[medium_single['cog_id'].isin(eligible_families)]
 
-    print(f"Total single-domain proteins: {len(single_domain)}")
-    print(f"Total eligible proteins: {len(eligible)}")
-    print(f"Total medium proteins: {len(medium_single)}")
-    print(f"Total familes: {mappings_df['cog_id'].nunique()}")
-    print(f"Total eligible families: {len(eligible_families)}")
+    logger.info(f"Total single-domain proteins: {len(single_domain)}")
+    logger.info(f"Total eligible proteins: {len(eligible)}")
+    logger.info(f"Total medium proteins: {len(medium_single)}")
+    logger.info(f"Total familes: {mappings_df['cog_id'].nunique()}")
+    logger.info(f"Total eligible families: {len(eligible_families)}")
 
     train_set, test_set = train_test_split(
         eligible, test_size=TEST_PROPORTION, random_state=SEED, stratify=eligible['cog_id']
     )
     train_ids = set(train_set['protein_id'])
     test_ids = set(test_set['protein_id'])
-    print(f"Train set: {len(train_ids)} proteins, {train_set['cog_id'].nunique()} families")
-    print(f"Test set: {len(test_ids)} proteins, {test_set['cog_id'].nunique()} families")
+    logger.info(f"Train set: {len(train_ids)} proteins, {train_set['cog_id'].nunique()} families")
+    logger.info(f"Test set: {len(test_ids)} proteins, {test_set['cog_id'].nunique()} families")
 
     write_subsets(COG_FASTA, {TRAIN_FASTA: train_ids, TEST_FASTA: test_ids})
 
