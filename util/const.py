@@ -6,9 +6,6 @@ All scripts run from the repo root; file names below are relative to it.
 # ------------------------------------------------------------------ inputs (fetch_data.sh)
 COG_FASTA = 'COGorg24.faa.gz'
 COG_MAPPING_CSV = 'cog-24.cog.csv'
-UNIREF_FASTA = 'uniref90.fasta.gz'
-UNIREF_SPLIT_FOLDER = 'splits_uniref90'
-NUM_UNIREF_SPLITS = 30
 
 # ------------------------------------------------------------------ 01_split
 SEED = 1234567890
@@ -34,4 +31,4 @@ SIMILARITY = 'similarity'
 
 # ------------------------------------------------------------------ 04_uniref90
 EXTRACTED_FOLDER = 'extracted_top_hits'
-UNIREF_HITS_FOLDER = '04_uniref90/diamond__all_with_uniref90_very_sensitive'
+UNIREF_HITS_FOLDER = '04_uniref90/diamond__test_with_uniref90_very_sensitive'

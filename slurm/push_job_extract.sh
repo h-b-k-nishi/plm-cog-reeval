@@ -18,7 +18,7 @@ NUM_SPLITS=4
 
 for fasta in "train" "test"; do
 	folder_name="splits_$fasta"
-	mkdir $folder_name
+	mkdir -p $folder_name
 	./seqkit split -p $NUM_SPLITS -O $folder_name "$fasta.fasta"
 	for file in $folder_name/*; do
 		base=$(basename $file)

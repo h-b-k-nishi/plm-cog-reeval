@@ -54,8 +54,8 @@ bash util/run_pbert-gpu.sh 03_hits/cos_similarity.py               # -> 03_hits/
 # 4. DIAMOND hits
 ./util/diamond.sh test.fasta train.fasta 03_hits/format_diamond.py # -> 03_hits/results/top_hits_results_test_train.csv
 for i in $(seq 1 30); do ./04_uniref90/run_diamond_split.sh $i; done   # -> extracted_top_hits/*.csv
-mkdir -p 04_uniref90/diamond__all_with_uniref90_very_sensitive
-mv extracted_top_hits/*.csv 04_uniref90/diamond__all_with_uniref90_very_sensitive/
+mkdir -p 04_uniref90/diamond__test_with_uniref90_very_sensitive
+mv extracted_top_hits/*.csv 04_uniref90/diamond__test_with_uniref90_very_sensitive/
 ```
 
 ## 2–4. Pipeline with Slurm
@@ -72,8 +72,8 @@ sbatch slurm/push_gpu_job.sh bash util/run_pbert-gpu.sh 03_hits/cos_similarity.p
 # 4. DIAMOND hits
 sbatch slurm/push_job.sh ./util/diamond.sh test.fasta train.fasta 03_hits/format_diamond.py
 sbatch slurm/push_job_array.sh ./04_uniref90/run_diamond_split.sh  # array 1-30
-mkdir -p 04_uniref90/diamond__all_with_uniref90_very_sensitive
-mv extracted_top_hits/*.csv 04_uniref90/diamond__all_with_uniref90_very_sensitive/
+mkdir -p 04_uniref90/diamond__test_with_uniref90_very_sensitive
+mv extracted_top_hits/*.csv 04_uniref90/diamond__test_with_uniref90_very_sensitive/
 ```
 
 ## 5. Tables and figure
