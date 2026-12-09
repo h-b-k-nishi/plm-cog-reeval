@@ -20,26 +20,20 @@ slurm/                                 sbatch wrappers
 05_tables_figure/reproduce_all.ipynb   Tables 1–4, Figure 1
 ```
 
-## 0. Environments
+## Without Slurm
 
 ```bash
+export SLURM_TMPDIR=/tmp/$USER
+
+# 0. environments
 conda env create -f env/requirement-penv.yml       # .penv          steps 1-4 (CPU)
 conda env create -f env/requirement-gpu.yml        # .penv-gpu      cos_similarity.py (CUDA)
 conda env create -f env/requirement-notebook.yml   # .penv-notebook step 5
 conda run -n .penv pip install --no-deps git+https://github.com/nadavbra/protein_bert.git@83198c9
-```
 
-## 1. Data
-
-```bash
+# 1. data
 ./fetch_data.sh --tools --uniref90   # COG 2024 (NCBI FTP, md5-checked), ./diamond v2.1.21, ./seqkit, UniRef90 2019_11
 bash 04_uniref90/split.sh            # -> splits_uniref90/uniref90.part_001..030.fasta.gz
-```
-
-## 2–4. Pipeline without Slurm
-
-```bash
-export SLURM_TMPDIR=/tmp/$USER
 
 # 2. train / test split
 bash util/run_pbert.sh 01_split/split.py                           # -> train.fasta, test.fasta; expected counts: 01_split/split.log
@@ -55,17 +49,33 @@ bash util/run_pbert-gpu.sh 03_hits/cos_similarity.py               # -> 03_hits/
 for i in $(seq 1 30); do ./04_uniref90/run_diamond_split.sh $i; done   # -> extracted_top_hits/*.csv
 mkdir -p 04_uniref90/diamond__test_with_uniref90_very_sensitive
 mv extracted_top_hits/*.csv 04_uniref90/diamond__test_with_uniref90_very_sensitive/
+
+# 5. tables and figure
+cd 05_tables_figure
+conda run -n .penv-notebook jupyter nbconvert --to notebook --execute reproduce_all.ipynb --output reproduce_all.executed.ipynb
 ```
 
-## 2–4. Pipeline with Slurm
+## With Slurm
+
+Submit each line after the previous job has finished.
 
 ```bash
+# 0. environments
+sbatch --wrap "conda env create -f env/requirement-penv.yml"
+sbatch --wrap "conda env create -f env/requirement-gpu.yml"
+sbatch --wrap "conda env create -f env/requirement-notebook.yml"
+sbatch --wrap "conda run -n .penv pip install --no-deps git+https://github.com/nadavbra/protein_bert.git@83198c9"
+
+# 1. data
+./fetch_data.sh --tools --uniref90
+sbatch slurm/push_job.sh bash 04_uniref90/split.sh
+
 # 2. train / test split
 sbatch slurm/push_job.sh bash util/run_pbert.sh 01_split/split.py
 
 # 3. ProteinBERT embeddings and PLM hits
 sbatch slurm/push_job_extract.sh                                   # 4 chunks per fasta, 2 nodes
-bash util/run_pbert.sh 02_embeddings/merge_embeddings.py
+sbatch slurm/push_job.sh bash util/run_pbert.sh 02_embeddings/merge_embeddings.py
 sbatch slurm/push_gpu_job.sh bash util/run_pbert-gpu.sh 03_hits/cos_similarity.py
 
 # 4. DIAMOND hits
@@ -73,13 +83,9 @@ sbatch slurm/push_job.sh ./util/diamond.sh test.fasta train.fasta 03_hits/format
 sbatch slurm/push_job_array.sh ./04_uniref90/run_diamond_split.sh  # array 1-30
 mkdir -p 04_uniref90/diamond__test_with_uniref90_very_sensitive
 mv extracted_top_hits/*.csv 04_uniref90/diamond__test_with_uniref90_very_sensitive/
-```
 
-## 5. Tables and figure
-
-```bash
-cd 05_tables_figure
-conda run -n .penv-notebook jupyter nbconvert --to notebook --execute reproduce_all.ipynb --output reproduce_all.executed.ipynb
+# 5. tables and figure
+sbatch slurm/push_job.sh bash -c "cd 05_tables_figure && conda run -n .penv-notebook jupyter nbconvert --to notebook --execute reproduce_all.ipynb --output reproduce_all.executed.ipynb"
 ```
 
 | Manuscript | `05_tables_figure/outputs/` |
