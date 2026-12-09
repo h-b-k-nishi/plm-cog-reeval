@@ -20,8 +20,8 @@ TRAIN_FASTA = 'train.fasta'
 TEST_FASTA = 'test.fasta'
 
 # ------------------------------------------------------------------ 02_embeddings
-EMBEDDINGS_NPZ_SUFFIX = f'embeddings_shorter_than_{MAX_SEQ_LEN + 2}_(-2).npz'   # <fasta name> + suffix
-MERGED_EMBEDDINGS_NPZ = f'merged_{EMBEDDINGS_NPZ_SUFFIX}'
+EMBEDDINGS_NPZ = f'{{}}embeddings_shorter_than_{MAX_SEQ_LEN + 2}_(-2).npz'   # .format(<fasta name>)
+MERGED_EMBEDDINGS_NPZ = EMBEDDINGS_NPZ.format('merged_')
 
 # ------------------------------------------------------------------ 03_hits
 NUM_TOP_UNIQUE_HITS = 5

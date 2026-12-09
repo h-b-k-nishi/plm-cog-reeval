@@ -1,6 +1,6 @@
 """Usage (from the repo root): python 02_embeddings/extract_embeddings.py <sequences.fasta>
 
-Writes <fasta name><EMBEDDINGS_NPZ_SUFFIX> (protein_ids, embeddings) to the repo root:
+Writes EMBEDDINGS_NPZ.format(<fasta name>) (protein_ids, embeddings) to the repo root:
 ProteinBERT global embeddings, every sequence padded to MAX_SEQ_LEN + 2 tokens.
 The input is train.fasta / test.fasta (or a seqkit chunk of them), already length-filtered by split.py.
 """
@@ -13,13 +13,13 @@ from proteinbert import load_pretrained_model
 from tensorflow import keras
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from util.const import EMBEDDINGS_NPZ_SUFFIX, MAX_SEQ_LEN
+from util.const import EMBEDDINGS_NPZ, MAX_SEQ_LEN
 
 GLOBAL_LAYER_NAME = 'global-merge2-norm-block6'
 
 
 def main(fasta: str) -> None:
-    out_npz = f'{Path(fasta).name}{EMBEDDINGS_NPZ_SUFFIX}'
+    out_npz = EMBEDDINGS_NPZ.format(Path(fasta).name)
     print(f"Starting embedding extraction for {fasta}...")
 
     records = list(SeqIO.parse(fasta, 'fasta'))

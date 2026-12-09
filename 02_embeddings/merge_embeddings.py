@@ -1,6 +1,6 @@
 """Usage (from the repo root): python 02_embeddings/merge_embeddings.py
 
-Concatenates every *<EMBEDDINGS_NPZ_SUFFIX> chunk in the repo root into MERGED_EMBEDDINGS_NPZ.
+Concatenates every EMBEDDINGS_NPZ chunk in the repo root into MERGED_EMBEDDINGS_NPZ.
 """
 import sys
 from pathlib import Path
@@ -8,12 +8,12 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from util.const import EMBEDDINGS_NPZ_SUFFIX, MERGED_EMBEDDINGS_NPZ
+from util.const import EMBEDDINGS_NPZ, MERGED_EMBEDDINGS_NPZ
 
 
 def main() -> None:
-    chunks = sorted(p for p in Path('.').glob(f'*{EMBEDDINGS_NPZ_SUFFIX}') if p.name != MERGED_EMBEDDINGS_NPZ)
-    assert chunks, f"no *{EMBEDDINGS_NPZ_SUFFIX} files in the repo root"
+    chunks = sorted(p for p in Path('.').glob(EMBEDDINGS_NPZ.format('*')) if p.name != MERGED_EMBEDDINGS_NPZ)
+    assert chunks, f"no {EMBEDDINGS_NPZ.format('*')} files in the repo root"
     embeddings, protein_ids = [], []
     for file in chunks:
         print(f"Loading embeddings from {file}...")
