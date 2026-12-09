@@ -58,16 +58,13 @@ def write_subsets(fasta_gz: str, subsets: Dict[str, Set[str]]) -> None:
 def main() -> None:
     mappings_df = pd.read_csv(COG_MAPPING_CSV, header=None, usecols=[2, 6], names=['protein_id', 'cog_id'])
     unique_records = mappings_df.drop_duplicates()
-    counts = unique_records['protein_id'].value_counts()
-    single_domain = unique_records[unique_records['protein_id'].map(counts) == 1]
-    multi_domain = unique_records[unique_records['protein_id'].map(counts) > 1]
+    single_domain = unique_records[unique_records['protein_id'].map(unique_records['protein_id'].value_counts()) == 1]
 
     medium_single = single_domain[single_domain['protein_id'].isin(medium_protein_ids(COG_FASTA))]
     eligible_families = medium_single['cog_id'].value_counts().loc[lambda c: c >= CUTOFF_NUM_MEMBERS].index
     eligible = medium_single[medium_single['cog_id'].isin(eligible_families)]
 
     print(f"Total single-domain proteins: {len(single_domain)}")
-    print(f"Total multi-domain proteins: {multi_domain['protein_id'].nunique()}")
     print(f"Total eligible proteins: {len(eligible)}")
     print(f"Total medium proteins: {len(medium_single)}")
     print(f"Total familes: {mappings_df['cog_id'].nunique()}")
