@@ -3,7 +3,6 @@
 Reads COGorg24.faa.gz and cog-24.cog.csv and writes train.fasta / test.fasta to the repo root.
 Eligible proteins are single-domain, MIN_SEQ_LEN..MAX_SEQ_LEN residues long, and belong to a
 family with at least CUTOFF_NUM_MEMBERS such proteins; they are split 2:1 stratified by family.
-Expected counts: 01_split/split.log.
 """
 import gzip
 import logging

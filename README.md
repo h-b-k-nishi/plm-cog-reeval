@@ -36,7 +36,7 @@ conda run -n .penv pip install --no-deps git+https://github.com/nadavbra/protein
 bash 04_uniref90/split.sh            # -> splits_uniref90/uniref90.part_001..030.fasta.gz
 
 # 2. train / test split
-bash util/run_pbert.sh 01_split/split.py                           # -> train.fasta, test.fasta; expected counts: 01_split/split.log
+bash util/run_pbert.sh 01_split/split.py                           # -> train.fasta, test.fasta
 
 # 3. ProteinBERT embeddings and PLM hits
 bash util/run_pbert.sh 02_embeddings/extract_embeddings.py train.fasta

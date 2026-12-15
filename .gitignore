@@ -7,7 +7,6 @@
 *.npz
 *.dmnd
 *.log
-!01_split/split.log
 /checksums.md5
 /cog-24.*
 /uniref2019_11.tar.gz
